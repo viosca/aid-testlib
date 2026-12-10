@@ -8,15 +8,25 @@ const {
     sendTurn,
     driveContinues,
     createDraftTestbed,
+    createCascadeTestbed,
     createTestRecorder,
-    resolveStatePath
+    resolveStatePath,
+    sendAndExpect,
+    findCard,
+    assertCard,
+    assertNoLeak,
+    runSuite
 } = require("aid-test/live");
 
 function makeMockClient(overrides = {}) {
+    let scenarioSeq = 0;
     const calls = {
         createScenario: [],
         updateScenario: [],
         updateScenarioScripts: [],
+        attachScenarioScript: [],
+        detachScenarioScript: [],
+        setAdventureScriptEnabled: [],
         playAdventure: [],
         deleteAdventure: [],
         deleteScenario: [],
@@ -28,8 +38,9 @@ function makeMockClient(overrides = {}) {
         calls,
         async getScenario() { return null; },
         async createScenario(input) {
+            scenarioSeq++;
             calls.createScenario.push(input);
-            return { scenario: { shortId: "scn_mock_1" } };
+            return { scenario: { shortId: `scn_mock_${scenarioSeq}` } };
         },
         async updateScenario(input) {
             calls.updateScenario.push(input);
@@ -37,6 +48,17 @@ function makeMockClient(overrides = {}) {
         },
         async updateScenarioScripts(shortId, scripts) {
             calls.updateScenarioScripts.push({ shortId, scripts });
+        },
+        async getScenarioScripts() { return []; },
+        async attachScenarioScript(scenarioShortId, scriptShortId) {
+            calls.attachScenarioScript.push({ scenarioShortId, scriptShortId });
+        },
+        async detachScenarioScript(scenarioShortId, scriptShortId) {
+            calls.detachScenarioScript.push({ scenarioShortId, scriptShortId });
+        },
+        async getAdventureScripts() { return []; },
+        async setAdventureScriptEnabled(adventureShortId, scriptShortId, enabled) {
+            calls.setAdventureScriptEnabled.push({ adventureShortId, scriptShortId, enabled });
         },
         async playAdventure(shortId, opts) {
             calls.playAdventure.push({ shortId, opts });
@@ -190,6 +212,134 @@ async function run() {
         assert(card.description.includes("✔ step 1"));
         assert(card.description.includes("✖ step 2: boom"));
         console.log("  ✔ createTestRecorder writes formatted Test Results Story Card");
+    }
+
+    // 8. Assertion helpers: sendAndExpect, findCard, assertCard, assertNoLeak
+    {
+        const client = makeMockClient({
+            async getAdventure() {
+                return { actionWindow: [{ type: "story", text: "You enter the tavern." }] };
+            },
+            async getStoryCards() {
+                return [{ title: "Balin", type: "Person", value: "Dwarf smith." }];
+            }
+        });
+        const { text } = await sendAndExpect(
+            client,
+            { id: "a1", shortId: "s1" },
+            "enter",
+            /tavern/i,
+            { maxPolls: 1, pollIntervalMs: 1, quiet: true }
+        );
+        assert.strictEqual(text, "You enter the tavern.");
+        assertNoLeak(text, [/ENTITY_BEGIN/, ">>>"]);
+        assert.throws(() => assertNoLeak("leaked >>> here", [/>>>/]), /leaked/i);
+
+        const found = await findCard(client, "s1", "balin");
+        assert.strictEqual(found.title, "Balin");
+        await assertCard(client, "s1", /^Balin$/);
+        await assert.rejects(() => assertCard(client, "s1", "Missing"), /Expected Story Card/);
+        console.log("  ✔ assertion helpers (sendAndExpect, findCard, assertCard, assertNoLeak) work");
+    }
+
+    // 9. createCascadeTestbed: mixed local + scenario slots, order, and ephemeral cleanup
+    {
+        const client = makeMockClient({
+            async getAdventureScripts() {
+                return [{ shortId: "scn_mock_2", enabled: false }];
+            }
+        });
+        const cascade = await createCascadeTestbed(client, {
+            key: "triad",
+            title: "[TEST] Triad",
+            ephemeral: true,
+            quiet: true,
+            slots: [
+                { type: "scenario", shortId: "pinned_router_id" },
+                { type: "local", key: "mut", hooks: { sharedLibrary: { code: "// MUT" } } },
+                { type: "scenario", shortId: "pinned_ie_id" }
+            ]
+        });
+
+        assert.strictEqual(cascade.hostId, "scn_mock_1");
+        assert.deepStrictEqual(
+            client.calls.attachScenarioScript.map(c => c.scriptShortId),
+            ["pinned_router_id", "scn_mock_2", "pinned_ie_id"]
+        );
+        assert.deepStrictEqual(client.calls.playAdventure[0], {
+            shortId: "scn_mock_1",
+            opts: { viewPublished: false }
+        });
+        assert.deepStrictEqual(client.calls.setAdventureScriptEnabled, [
+            { adventureShortId: "adv_mock_1", scriptShortId: "scn_mock_2", enabled: true }
+        ]);
+
+        await cascade.cleanup();
+        assert.deepStrictEqual(client.calls.deleteAdventure, ["adv_mock_1"]);
+        // Only local slot scenario + host scenario deleted; pinned external scenarios untouched
+        assert.deepStrictEqual(client.calls.deleteScenario, ["scn_mock_2", "scn_mock_1"]);
+        console.log("  ✔ createCascadeTestbed handles mixed slots, order, and safe ephemeral cleanup");
+    }
+
+    // 10. createCascadeTestbed reuses persistent state and detaches stale scripts
+    {
+        const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aid-cascade-"));
+        const statePath = path.join(tmpDir, ".testbed-state.cas.json");
+        fs.writeFileSync(statePath, JSON.stringify({
+            hostId: "existing_host",
+            lastAdvShortId: "old_adv",
+            slotHostIds: { mut: "existing_mut" }
+        }));
+        const client = makeMockClient({
+            async getScenario(id) { return { shortId: id }; },
+            async getScenarioScripts() { return [{ shortId: "stale_script" }]; }
+        });
+
+        await createCascadeTestbed(client, {
+            key: "cas",
+            title: "[TEST] Persist Cascade",
+            statePath,
+            ephemeral: false,
+            quiet: true,
+            slots: [{ type: "local", key: "mut", hooks: { sharedLibrary: { code: "// v2" } } }]
+        });
+
+        assert.deepStrictEqual(client.calls.deleteAdventure, ["old_adv"]);
+        assert.deepStrictEqual(client.calls.detachScenarioScript, [
+            { scenarioShortId: "existing_host", scriptShortId: "stale_script" }
+        ]);
+        assert.deepStrictEqual(client.calls.attachScenarioScript, [
+            { scenarioShortId: "existing_host", scriptShortId: "existing_mut" }
+        ]);
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+        console.log("  ✔ createCascadeTestbed reuses host/slot scenarios and detaches stale scripts");
+    }
+
+    // 11. runSuite records passing & failing steps and writes Test Results card
+    {
+        const client = makeMockClient();
+        await runSuite("Pass Suite", {
+            client,
+            testbed: { key: "pass", title: "[TEST] Pass", ephemeral: true, quiet: true }
+        }, async ({ step }) => {
+            await step("step A", async () => "ok");
+        });
+        assert(client.calls.createStoryCard[0].description.includes("Status: PASS"));
+        assert(client.calls.createStoryCard[0].description.includes("✔ step A"));
+        assert.deepStrictEqual(client.calls.deleteScenario, ["scn_mock_1"]);
+
+        const failClient = makeMockClient();
+        await assert.rejects(() => runSuite("Fail Suite", {
+            client: failClient,
+            testbed: { key: "fail", title: "[TEST] Fail", ephemeral: true, quiet: true }
+        }, async ({ step }) => {
+            await step("step B", async () => {
+                throw new Error("assertion failed");
+            });
+        }), /assertion failed/);
+        assert(failClient.calls.createStoryCard[0].description.includes("Status: FAIL"));
+        assert(failClient.calls.createStoryCard[0].description.includes("✖ step B: assertion failed"));
+        console.log("  ✔ runSuite records step pass/fail, writes results card, and cleans up");
     }
 
     console.log("\nAll aid-test/live tests passed!");

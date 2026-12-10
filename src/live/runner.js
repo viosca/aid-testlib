@@ -222,6 +222,8 @@ module.exports = {
     REGRESSION_PROMPT,
     sleep,
     resolveStatePath,
+    loadSuiteState,
+    saveSuiteState,
     resolveHookContent,
     getRepoBuildMeta,
     sendTurn,
