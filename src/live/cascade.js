@@ -104,10 +104,13 @@ async function createCascadeTestbed(client, options = {}) {
     });
 
     // Clear any previously attached scripts when reusing a host scenario so waterfall order is deterministic.
+    // Never detach the host scenario's own built-in script (builtIn: true / shortId === hostId).
     if (typeof client.getScenarioScripts === "function" && typeof client.detachScenarioScript === "function") {
         const existingScripts = await client.getScenarioScripts(hostId);
         for (const s of existingScripts) {
-            await client.detachScenarioScript(hostId, s.shortId);
+            if (!s.builtIn && s.shortId !== hostId) {
+                await client.detachScenarioScript(hostId, s.shortId);
+            }
         }
     }
 

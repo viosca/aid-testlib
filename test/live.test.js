@@ -294,7 +294,12 @@ async function run() {
         }));
         const client = makeMockClient({
             async getScenario(id) { return { shortId: id }; },
-            async getScenarioScripts() { return [{ shortId: "stale_script" }]; }
+            async getScenarioScripts() {
+                return [
+                    { shortId: "existing_host", builtIn: true },
+                    { shortId: "stale_script", builtIn: false }
+                ];
+            }
         });
 
         await createCascadeTestbed(client, {
