@@ -7,7 +7,17 @@ const { loadEnvFallbacks, syncAidConnectorConfig } = require("./env");
 
 function getDefaultClient() {
     loadEnvFallbacks();
-    const connector = require("aid-connector");
+    let resolved;
+    try {
+        resolved = require.resolve("aid-connector", { paths: [__dirname, process.cwd()] });
+    } catch (err) {
+        const wrapped = new Error(
+            "aid-test/live requires 'aid-connector' to be installed in your project (npm install -D aid-connector)."
+        );
+        wrapped.cause = err;
+        throw wrapped;
+    }
+    const connector = require(resolved);
     syncAidConnectorConfig(connector.config);
     return new connector.AIDClient();
 }

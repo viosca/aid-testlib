@@ -28,6 +28,7 @@ function parseEnvFile(filePath) {
  *   2. <cwd>/.env (repo-local credentials win)
  *   3. process.env.AID_ENV_FILE (explicit override path)
  *   4. ~/.aid.env (shared user-level AI Dungeon credentials)
+ *   5. ~/.env (fallback user-level .env)
  */
 function loadEnvFallbacks(extraPaths = [], opts = {}) {
     const cwd = opts.cwd || process.cwd();
@@ -38,6 +39,7 @@ function loadEnvFallbacks(extraPaths = [], opts = {}) {
         path.join(cwd, ".env"),
         ...(envTarget.AID_ENV_FILE ? [path.resolve(envTarget.AID_ENV_FILE)] : []),
         path.join(homeDir, ".aid.env"),
+        path.join(homeDir, ".env"),
         ...extraPaths.filter(Boolean).map(p => path.resolve(p))
     ];
 

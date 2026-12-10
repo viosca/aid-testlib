@@ -355,7 +355,8 @@ async function run() {
 
         fs.writeFileSync(path.join(cwdDir, ".env"), "AID_EMAIL='cwd@example.com'\nSHARED=from_cwd\n");
         fs.writeFileSync(explicitFile, "SHARED=from_explicit\nEXPLICIT_ONLY=yes\n");
-        fs.writeFileSync(path.join(homeDir, ".aid.env"), "AID_EMAIL=home@example.com\nAID_PASSWORD=\"homepass\"\nEXPLICIT_ONLY=no\n");
+        fs.writeFileSync(path.join(homeDir, ".aid.env"), "AID_EMAIL=home@example.com\nAID_PASSWORD=\"homepass\"\nEXPLICIT_ONLY=no\nHOME_DOT_ENV=aid_env\n");
+        fs.writeFileSync(path.join(homeDir, ".env"), "HOME_DOT_ENV=dot_env\nFALLBACK_ONLY=ok\n");
 
         const envObj = { AID_ACCESS_TOKEN: "preexisting", AID_ENV_FILE: explicitFile };
         loadEnvFallbacks([], { cwd: cwdDir, homeDir, env: envObj });
@@ -365,6 +366,8 @@ async function run() {
         assert.strictEqual(envObj.SHARED, "from_cwd");
         assert.strictEqual(envObj.EXPLICIT_ONLY, "yes");
         assert.strictEqual(envObj.AID_PASSWORD, "homepass");
+        assert.strictEqual(envObj.HOME_DOT_ENV, "aid_env");
+        assert.strictEqual(envObj.FALLBACK_ONLY, "ok");
 
         const mockConfig = { email: "", password: "", accessToken: "" };
         syncAidConnectorConfig(mockConfig, envObj);

@@ -13,4 +13,5 @@ Reusable unit (`aid-test/unit`) and live (`aid-test/live`) test harness for AI D
 1. Existing `process.env` variables
 2. `./.env` in the current working directory
 3. `$AID_ENV_FILE` (if set)
-4. `~/.aid.env` (shared user-level credentials across repositories)
+4. `~/.aid.env`
+5. `~/.env`
