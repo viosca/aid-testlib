@@ -7,7 +7,9 @@
     "./live": "./src/live/index.js"
   },
   "scripts": {
-    "test": "node test/live.test.js"
+    "test": "node test/unit.test.js && node test/live.test.js",
+    "test:unit": "node test/unit.test.js",
+    "test:live": "node test/live.test.js"
   },
   "keywords": [
     "ai-dungeon",
