@@ -6,6 +6,11 @@
     "./unit": "./src/unit/index.js",
     "./live": "./src/live/index.js"
   },
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
   "scripts": {
     "test": "node test/unit.test.js && node test/live.test.js",
     "test:unit": "node test/unit.test.js",
@@ -22,7 +27,7 @@
   "author": "Randy Viosca (@Random_Variable on AI Dungeon)",
   "license": "MIT",
   "peerDependencies": {
-    "aid-connector": ">=1.0.0"
+    "aid-connector": ">=0.2.0"
   },
   "peerDependenciesMeta": {
     "aid-connector": {
