@@ -15,7 +15,9 @@ const {
     findCard,
     assertCard,
     assertNoLeak,
-    runSuite
+    runSuite,
+    loadEnvFallbacks,
+    syncAidConnectorConfig
 } = require("aid-test/live");
 
 function makeMockClient(overrides = {}) {
@@ -340,6 +342,38 @@ async function run() {
         assert(failClient.calls.createStoryCard[0].description.includes("Status: FAIL"));
         assert(failClient.calls.createStoryCard[0].description.includes("✖ step B: assertion failed"));
         console.log("  ✔ runSuite records step pass/fail, writes results card, and cleans up");
+    }
+
+    // 12. loadEnvFallbacks respects priority: existing env > cwd/.env > AID_ENV_FILE > ~/.aid.env
+    {
+        const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "aid-env-"));
+        const cwdDir = path.join(tmpRoot, "cwd");
+        const homeDir = path.join(tmpRoot, "home");
+        fs.mkdirSync(cwdDir);
+        fs.mkdirSync(homeDir);
+        const explicitFile = path.join(tmpRoot, "custom.env");
+
+        fs.writeFileSync(path.join(cwdDir, ".env"), "AID_EMAIL='cwd@example.com'\nSHARED=from_cwd\n");
+        fs.writeFileSync(explicitFile, "SHARED=from_explicit\nEXPLICIT_ONLY=yes\n");
+        fs.writeFileSync(path.join(homeDir, ".aid.env"), "AID_EMAIL=home@example.com\nAID_PASSWORD=\"homepass\"\nEXPLICIT_ONLY=no\n");
+
+        const envObj = { AID_ACCESS_TOKEN: "preexisting", AID_ENV_FILE: explicitFile };
+        loadEnvFallbacks([], { cwd: cwdDir, homeDir, env: envObj });
+
+        assert.strictEqual(envObj.AID_ACCESS_TOKEN, "preexisting");
+        assert.strictEqual(envObj.AID_EMAIL, "cwd@example.com");
+        assert.strictEqual(envObj.SHARED, "from_cwd");
+        assert.strictEqual(envObj.EXPLICIT_ONLY, "yes");
+        assert.strictEqual(envObj.AID_PASSWORD, "homepass");
+
+        const mockConfig = { email: "", password: "", accessToken: "" };
+        syncAidConnectorConfig(mockConfig, envObj);
+        assert.strictEqual(mockConfig.email, "cwd@example.com");
+        assert.strictEqual(mockConfig.password, "homepass");
+        assert.strictEqual(mockConfig.accessToken, "preexisting");
+
+        fs.rmSync(tmpRoot, { recursive: true, force: true });
+        console.log("  ✔ loadEnvFallbacks & syncAidConnectorConfig respect priority order");
     }
 
     console.log("\nAll aid-test/live tests passed!");

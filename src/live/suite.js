@@ -3,10 +3,13 @@
 const { createDraftTestbed } = require("./runner");
 const { createCascadeTestbed } = require("./cascade");
 const { createTestRecorder } = require("./recorder");
+const { loadEnvFallbacks, syncAidConnectorConfig } = require("./env");
 
 function getDefaultClient() {
-    const { AIDClient } = require("aid-connector");
-    return new AIDClient();
+    loadEnvFallbacks();
+    const connector = require("aid-connector");
+    syncAidConnectorConfig(connector.config);
+    return new connector.AIDClient();
 }
 
 async function runSuite(suiteName, config, fn) {
