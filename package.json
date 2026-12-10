@@ -11,6 +11,20 @@
     "README.md",
     "LICENSE"
   ],
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/viosca/aid-testlib.git"
+  },
+  "homepage": "https://github.com/viosca/aid-testlib#readme",
+  "bugs": {
+    "url": "https://github.com/viosca/aid-testlib/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "test": "node test/unit.test.js && node test/live.test.js",
     "test:unit": "node test/unit.test.js",

@@ -1,0 +1,46 @@
+name: Publish to npm
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          registry-url: "https://registry.npmjs.org"
+
+      - name: Ensure npm supports OIDC Trusted Publishing
+        run: npm install -g npm@latest
+
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          fi
+
+      - name: Run tests
+        run: npm test
+
+      - name: Publish package with provenance
+        run: |
+          PKG_VER=$(node -p "require('./package.json').version")
+          EXISTING=$(npm view "aid-testlib@${PKG_VER}" version 2>/dev/null || true)
+          if [ "$EXISTING" = "$PKG_VER" ]; then
+            echo "aid-testlib@${PKG_VER} is already published on npm — skipping."
+            exit 0
+          fi
+          npm publish --provenance --access public
