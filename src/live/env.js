@@ -55,7 +55,7 @@ function loadEnvFallbacks(extraPaths = [], opts = {}) {
             }
             loadedFiles.push(candidate);
         } catch (err) {
-            console.warn(`[aid-test/live] Warning: Failed to read env file ${candidate}: ${err.message}`);
+            console.warn(`[aid-testlib/live] Warning: Failed to read env file ${candidate}: ${err.message}`);
         }
     }
     return loadedFiles;

@@ -18,7 +18,7 @@ const {
     runSuite,
     loadEnvFallbacks,
     syncAidConnectorConfig
-} = require("aid-test/live");
+} = require("aid-testlib/live");
 
 function makeMockClient(overrides = {}) {
     let scenarioSeq = 0;

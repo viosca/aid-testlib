@@ -12,7 +12,7 @@ function getDefaultClient() {
         resolved = require.resolve("aid-connector", { paths: [__dirname, process.cwd()] });
     } catch (err) {
         const wrapped = new Error(
-            "aid-test/live requires 'aid-connector' to be installed in your project (npm install -D aid-connector)."
+            "aid-testlib/live requires 'aid-connector' to be installed in your project (npm install -D aid-connector)."
         );
         wrapped.cause = err;
         throw wrapped;

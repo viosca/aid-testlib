@@ -8,7 +8,7 @@ const {
     createSlotVM,
     runHookCascade,
     createAdventureSimulator
-} = require("aid-test/unit");
+} = require("aid-testlib/unit");
 
 // 1. createSlotVM: 1-arg and 5-arg addStoryCard, updateStoryCard, removeStoryCard, globalThis isolation
 {
