@@ -1,6 +1,6 @@
 {
   "name": "aid-testlib",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "Reusable unit (VM) and live (AI Dungeon draft) test harness for AI Dungeon scripts and scenarios",
   "exports": {
     "./unit": "./src/unit/index.js",

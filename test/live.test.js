@@ -384,6 +384,33 @@ async function run() {
         console.log("  ✔ loadEnvFallbacks & syncAidConnectorConfig respect priority order");
     }
 
+    // 11. createTestRecorder.writeMarkdownReport writes formatted TEST_RESULTS.md
+    {
+        const { createTestRecorder } = require("../src/live");
+        const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aid-report-"));
+        const reportFile = path.join(tmpDir, "TEST_RESULTS.md");
+        const rec = createTestRecorder("Inner-Entity (IE)", {
+            pkgVersion: "3.2.0",
+            branch: "main",
+            gitHash: "014302e"
+        });
+        rec.pass("/ie -v");
+        rec.pass("/ie --scene on");
+        const written = rec.writeMarkdownReport(reportFile, true, {
+            hostId: "TjmtlNhiq34d",
+            advShortId: "UxTxRyYUWb_v",
+            unitSuites: ["✔ test_lifecycle.js (100%)"]
+        });
+        assert.strictEqual(written, reportFile);
+        const md = fs.readFileSync(reportFile, "utf8");
+        assert(md.includes("# Inner-Entity (IE) — Test Results"));
+        assert(md.includes("**Status:** PASS"));
+        assert(md.includes("✔ /ie --scene on"));
+        assert(md.includes("✔ test_lifecycle.js (100%)"));
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+        console.log("  ✔ createTestRecorder.writeMarkdownReport generates clean TEST_RESULTS.md");
+    }
+
     console.log("\nAll aid-test/live tests passed!");
 }
 

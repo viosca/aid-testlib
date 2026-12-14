@@ -65,6 +65,13 @@ async function runSuite(suiteName, config, fn) {
         if (!config.skipResultsCard) {
             await rec.writeResultsCard(client, bed.adv?.shortId, passed);
         }
+        if (config.reportPath) {
+            rec.writeMarkdownReport(config.reportPath, passed, {
+                hostId: bed.hostId,
+                advShortId: bed.adv?.shortId,
+                ...(config.reportMeta || {})
+            });
+        }
         await bed.cleanup();
     }
 
